@@ -27,6 +27,17 @@ type Menu = 'settings' | 'captions' | null;
 
 type Direction = 1 | -1;
 
+interface Press {
+  x: number;
+  y: number;
+  controlsWereShown: boolean;
+  holdTimer: ReturnType<typeof setTimeout>;
+  // Moved too far to be a tap: a swipe, or the phone's notification shade being pulled down.
+  moved: boolean;
+  // Speed to go back to once the finger lifts; set while holding plays faster.
+  speedBeforeHold?: number;
+}
+
 interface JumpShown {
   id: number;
   direction: Direction;
@@ -34,6 +45,8 @@ interface JumpShown {
 }
 
 const hideAfterMs = 2500;
+// A tap on hidden controls only brings them back, so they stay a while to be used.
+const tapRevealMs = 5000;
 const doubleTapMs = 300;
 // Taps this close after a jump, on the same side, jump again and further.
 const jumpSeriesMs = 800;
@@ -41,9 +54,10 @@ const noticeMs = 1500;
 // Roughly the context menu's size, so it opens inside the player even near its edges.
 const contextMenuWidth = 230;
 const contextMenuHeight = 130;
-const longPressMs = 500;
-// A finger moving further than this is scrolling or swiping, not pressing.
-const longPressSlopPx = 10;
+const holdMs = 500;
+const holdSpeed = 2;
+// A finger moving further than this is scrolling or swiping, not tapping or holding.
+const tapSlopPx = 10;
 
 /** The player's own controls: a timeline with preview thumbnails, and the buttons below it. */
 @Component({
@@ -77,9 +91,9 @@ export class PlayerControls {
   protected readonly menu = signal<Menu>(null);
   protected readonly contextMenuAt = signal<{ left: number; top: number } | null>(null);
   protected readonly notice = signal<string | null>(null);
+  protected readonly holdingFaster = signal(false);
+  protected readonly holdSpeed = holdSpeed;
   protected readonly clockTime = clockTime;
-  // A long press on a phone opens the menu; lifting the finger afterwards must not close it again.
-  protected contextMenuOpenedThisPress = false;
   private readonly shownByUser = signal(true);
   private readonly scrubTime = signal<number | null>(null);
   private readonly hoverTime = signal<number | null>(null);
@@ -93,7 +107,7 @@ export class PlayerControls {
   private jumpSeries: { direction: Direction; count: number; at: number } | null = null;
   private jumpShownTimer?: ReturnType<typeof setTimeout>;
   private noticeTimer?: ReturnType<typeof setTimeout>;
-  private longPress?: { timer: ReturnType<typeof setTimeout>; x: number; y: number };
+  private press?: Press;
   private jumpId = 0;
   private readonly jumpShown = signal<JumpShown | null>(null);
   // A list of one, so each jump gets a fresh element and its fade starts over.
@@ -144,15 +158,15 @@ export class PlayerControls {
       clearTimeout(this.tapTimer);
       clearTimeout(this.jumpShownTimer);
       clearTimeout(this.noticeTimer);
-      this.cancelLongPress();
+      this.endPress();
     });
   }
 
   /** Shows the controls and starts the countdown to hide them again. */
-  reveal(): void {
+  reveal(forMs = hideAfterMs): void {
     this.shownByUser.set(true);
     clearTimeout(this.hideTimer);
-    this.hideTimer = setTimeout(() => this.shownByUser.set(false), hideAfterMs);
+    this.hideTimer = setTimeout(() => this.shownByUser.set(false), forMs);
   }
 
   protected onPointerMove(event: PointerEvent): void {
@@ -162,13 +176,15 @@ export class PlayerControls {
   }
 
   /**
-   * A tap or click plays or pauses. A double tap jumps (left and right third) or goes full screen
-   * (middle third); taps right after a jump keep jumping. A single tap waits to see whether a second
-   * one follows, so a double tap never pauses the video on the way. Mouse clicks work the same.
+   * A tap or click plays or pauses; on a touch screen with the controls hidden, it only shows them.
+   * A double tap jumps (left and right third) or goes full screen (middle third); taps right after a
+   * jump keep jumping. A single tap waits to see whether a second one follows, so a double tap never
+   * pauses the video on the way. Swipes and holds are not taps.
    */
   protected onSurfaceTap(event: PointerEvent): void {
-    this.cancelLongPress();
-    if (event.button !== 0 || this.contextMenuOpenedThisPress) {
+    const press = this.press;
+    this.endPress();
+    if (event.button !== 0 || !press || press.moved || press.speedBeforeHold !== undefined) {
       return;
     }
     if (this.menu() || this.contextMenuAt()) {
@@ -186,10 +202,15 @@ export class PlayerControls {
       this.onDoubleTap(zone);
       return;
     }
+    const onlyReveal = event.pointerType === 'touch' && !press.controlsWereShown;
     this.tapTimer = setTimeout(() => {
       this.tapTimer = undefined;
-      this.state().togglePlay();
-      this.reveal();
+      if (onlyReveal) {
+        this.reveal(tapRevealMs);
+      } else {
+        this.state().togglePlay();
+        this.reveal();
+      }
     }, doubleTapMs);
   }
 
@@ -247,37 +268,62 @@ export class PlayerControls {
     }
   }
 
-  /** Touch has its own long-press timer: iPhones never send a contextmenu event. */
   protected onSurfacePress(event: PointerEvent): void {
-    this.contextMenuOpenedThisPress = false;
-    this.cancelLongPress();
-    if (event.pointerType === 'touch') {
-      const { clientX: x, clientY: y } = event;
-      this.longPress = { x, y, timer: setTimeout(() => this.openContextMenu(x, y), longPressMs) };
+    this.endPress();
+    if (event.button !== 0) {
+      return;
     }
+    this.press = {
+      x: event.clientX,
+      y: event.clientY,
+      controlsWereShown: this.visible(),
+      moved: false,
+      holdTimer: setTimeout(() => this.startHoldingFaster(), holdMs),
+    };
   }
 
   protected onSurfacePressMove(event: PointerEvent): void {
-    const press = this.longPress;
-    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > longPressSlopPx) {
-      this.cancelLongPress();
+    const press = this.press;
+    if (press && !press.moved && Math.hypot(event.clientX - press.x, event.clientY - press.y) > tapSlopPx) {
+      press.moved = true;
+      clearTimeout(press.holdTimer);
     }
   }
 
-  protected cancelLongPress(): void {
-    clearTimeout(this.longPress?.timer);
-    this.longPress = undefined;
+  /** Lifting the finger, or the browser taking the touch over, ends a faster hold too. */
+  protected endPress(): void {
+    const press = this.press;
+    this.press = undefined;
+    if (!press) {
+      return;
+    }
+    clearTimeout(press.holdTimer);
+    if (press.speedBeforeHold !== undefined) {
+      this.state().setSpeedForNow(press.speedBeforeHold);
+      this.holdingFaster.set(false);
+    }
   }
 
+  private startHoldingFaster(): void {
+    const press = this.press;
+    if (!press || press.moved || !this.state().playing()) {
+      return;
+    }
+    press.speedBeforeHold = this.state().element.playbackRate;
+    this.state().setSpeedForNow(holdSpeed);
+    this.holdingFaster.set(true);
+  }
+
+  /** A phone sends this on a long press too, but there holding plays faster instead. */
   protected onContextMenu(event: MouseEvent): void {
     event.preventDefault();
-    this.openContextMenu(event.clientX, event.clientY);
+    if (!this.press) {
+      this.openContextMenu(event.clientX, event.clientY);
+    }
   }
 
   /** Our own menu in place of the browser's, at the pointer but kept inside the player. */
   private openContextMenu(clientX: number, clientY: number): void {
-    this.cancelLongPress();
-    this.contextMenuOpenedThisPress = true;
     const box = this.host.getBoundingClientRect();
     this.menu.set(null);
     this.contextMenuAt.set({
@@ -288,7 +334,7 @@ export class PlayerControls {
 
   protected toggleLoop(): void {
     this.state().setLoop(!this.state().loop());
-    this.contextMenuAt.set(null);
+    this.closeMenus();
   }
 
   protected copyLink(atCurrentTime: boolean): void {
@@ -299,7 +345,7 @@ export class PlayerControls {
         () => this.showNotice('Link copied'),
         () => this.showNotice('Couldn’t copy the link'),
       );
-    this.contextMenuAt.set(null);
+    this.closeMenus();
   }
 
   protected chooseSpeed(speed: number): void {

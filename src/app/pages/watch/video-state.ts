@@ -70,6 +70,11 @@ export class VideoState {
     writeStored(speedKey, speed === 1 ? null : String(speed));
   }
 
+  /** Unlike setSpeed, not remembered for the next video. */
+  setSpeedForNow(speed: number): void {
+    this.element.playbackRate = speed;
+  }
+
   private readElement(): void {
     const element = this.element;
     this.playing.set(!element.paused);

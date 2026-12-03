@@ -1,5 +1,5 @@
 <div class="surface" (pointerdown)="onSurfacePress($event)" (pointermove)="onSurfacePressMove($event)"
-     (pointerup)="onSurfaceTap($event)" (pointercancel)="cancelLongPress()"
+     (pointerup)="onSurfaceTap($event)" (pointercancel)="endPress()"
      (contextmenu)="onContextMenu($event)"></div>
 
 @if (contextMenuAt(); as at) {
@@ -16,6 +16,10 @@
 
 @if (notice(); as notice) {
   <div class="notice" role="status">{{ notice }}</div>
+}
+
+@if (holdingFaster()) {
+  <div class="notice" role="status">{{ holdSpeed }}× ▸▸</div>
 }
 
 @for (jump of jumpsShown(); track jump.id) {
@@ -95,6 +99,12 @@
           }
         </div>
       }
+      <p class="heading">Video</p>
+      <div class="list">
+        <button role="menuitemcheckbox" [attr.aria-checked]="state().loop()" [class.on]="state().loop()" (click)="toggleLoop()">Loop</button>
+        <button role="menuitem" (click)="copyLink(false)">Copy video URL</button>
+        <button role="menuitem" (click)="copyLink(true)">Copy video URL at {{ clockTime(state().currentTime()) }}</button>
+      </div>
     </div>
   } @else if (menu() === 'captions') {
     <div class="menu" role="menu">
