@@ -169,3 +169,24 @@ button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.startup {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.startup picture {
+  display: contents;
+}
+
+.startup-icon {
+  height: 48px;
+}
+
+.startup-text {
+  height: 24px;
+}

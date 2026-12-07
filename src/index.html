@@ -12,6 +12,18 @@
   <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
-  <app-root></app-root>
+  <!-- Startup screen: Angular replaces it once the app has started. -->
+  <app-root>
+    <div class="startup">
+      <picture>
+        <source srcset="brand/icon-cream-for-dark.svg" media="(prefers-color-scheme: dark)">
+        <img class="startup-icon" src="brand/icon-black.svg" alt="">
+      </picture>
+      <picture>
+        <source srcset="brand/text-dark.svg" media="(prefers-color-scheme: dark)">
+        <img class="startup-text" src="brand/text-light.svg" alt="kalinkasolutions">
+      </picture>
+    </div>
+  </app-root>
 </body>
 </html>

@@ -34,6 +34,16 @@ const repository = 'https://github.com/kalinkasolutions/invi';
       <dt>Source</dt>
       <dd><a [href]="repository">{{ repository.replace('https://', '') }}</a></dd>
     </dl>
+    <div class="brand">
+      <picture>
+        <source srcset="brand/icon-cream-for-dark.svg" media="(prefers-color-scheme: dark)" />
+        <img class="brand-icon" src="brand/icon-black.svg" alt="" />
+      </picture>
+      <picture>
+        <source srcset="brand/text-dark.svg" media="(prefers-color-scheme: dark)" />
+        <img class="brand-text" src="brand/text-light.svg" alt="kalinkasolutions" />
+      </picture>
+    </div>
   `,
   styles: `
     h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
@@ -42,6 +52,10 @@ const repository = 'https://github.com/kalinkasolutions/invi';
     dt { color: var(--text-muted); }
     dd { margin: 0; overflow-wrap: anywhere; }
     a { color: var(--link); }
+    .brand { display: flex; align-items: center; gap: 8px; margin-top: 2.5rem; }
+    .brand picture { display: contents; }
+    .brand-icon { height: 38px; }
+    .brand-text { height: 19px; }
   `,
 })
 export class AboutPage {
