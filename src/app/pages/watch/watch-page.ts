@@ -17,6 +17,7 @@ import { SubscribeButton } from '../../shared/subscribe-button';
 import { VideoCard } from '../../shared/video-card';
 import { Comments } from './comments';
 import { Player } from './player';
+import { youtubeLink } from './share-link';
 
 @Component({
   selector: 'app-watch-page',
@@ -44,6 +45,7 @@ export class WatchPage {
   });
   protected readonly loadedPlaylist = computed(() => loadedValue(this.playlist));
 
+  protected readonly youtubeLink = youtubeLink;
   protected readonly startAt = computed(() => parseTimestamp(this.t()));
   protected readonly descriptionOpen = signal(false);
   /** Stays on screen during an automatic retry, so the page doesn't flicker back to the spinner. */
@@ -107,18 +109,13 @@ export class WatchPage {
     });
   }
 
-  protected youtubeUrl(videoId: string, seconds: number): string {
-    const time = Math.floor(seconds);
-    return `https://www.youtube.com/watch?v=${videoId}${time > 0 ? `&t=${time}s` : ''}`;
-  }
-
   /** The link opens YouTube where the video is now; this player pauses so the two don't overlap. */
   protected openOnYouTube(event: MouseEvent, videoId: string): void {
     const player = this.player();
     if (!player) {
       return;
     }
-    (event.currentTarget as HTMLAnchorElement).href = this.youtubeUrl(videoId, player.currentTime());
+    (event.currentTarget as HTMLAnchorElement).href = youtubeLink(videoId, player.currentTime());
     player.pause();
   }
 

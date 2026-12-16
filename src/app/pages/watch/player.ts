@@ -20,6 +20,7 @@ import { positionToKeep, WatchPositions } from '../../core/watch-positions';
 import { originalAudioTrack, withoutDubs } from './audio-tracks';
 import { CaptionChoice, PlayerControls } from './player-controls';
 import { autoQuality, closestQuality, qualitiesOf, savedQuality, saveQuality, variantWithQuality } from './quality';
+import { youtubeLink } from './share-link';
 import { parseStoryboard, StoryboardFrame } from './storyboard';
 import { speeds, VideoState } from './video-state';
 
@@ -40,7 +41,10 @@ type TextTrack = shakaNamespace.extern.TextTrack;
     <video #video playsinline autoplay [poster]="poster()" (ended)="ended.emit()"
            (timeupdate)="keepCurrentPosition()" (pause)="keepCurrentPosition(true)"></video>
     @if (problem(); as problem) {
-      <p class="problem">{{ problem }}</p>
+      <div class="problem">
+        <p>{{ problem }}</p>
+        <a [href]="youtubeLink(videoId(), currentTime())" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+      </div>
     } @else if (state(); as state) {
       <app-player-controls [state]="state" [videoId]="videoId()" [frames]="frames()" [qualities]="qualities()" [quality]="quality()"
                            [captions]="captions()" [caption]="caption()" [fullscreen]="fullscreen()"
@@ -53,6 +57,7 @@ type TextTrack = shakaNamespace.extern.TextTrack;
 export class Player {
   readonly video = input.required<Video>();
   readonly startAt = input(0);
+  protected readonly youtubeLink = youtubeLink;
   protected readonly videoId = computed(() => this.video().videoId);
   readonly ended = output<void>();
 

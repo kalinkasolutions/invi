@@ -11,7 +11,7 @@
             · {{ likes() }} likes
           }
           ·
-          <a class="youtube" [href]="youtubeUrl(video.videoId, 0)" target="_blank" rel="noopener noreferrer"
+          <a class="youtube" [href]="youtubeLink(video.videoId)" target="_blank" rel="noopener noreferrer"
              (click)="openOnYouTube($event, video.videoId)">Watch on YouTube</a>
         </p>
 
@@ -77,7 +77,10 @@
     @if (retryingByItself()) {
       <p class="retrying">Trying again by itself every few seconds…</p>
     }
-    <button class="button" (click)="video.reload()" [disabled]="video.isLoading()">Try again</button>
+    <p class="actions">
+      <button class="button" (click)="video.reload()" [disabled]="video.isLoading()">Try again</button>
+      <a class="button" [href]="youtubeLink(v(), startAt())" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+    </p>
   </div>
 } @else {
   <div class="player-placeholder">

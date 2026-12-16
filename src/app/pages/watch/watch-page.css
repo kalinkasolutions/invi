@@ -104,6 +104,12 @@ h2 small {
   font-size: .85rem;
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
 /* Phones: one column, with the playlist right under the video info. */
 .primary,
 .secondary {

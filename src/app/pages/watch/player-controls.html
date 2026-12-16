@@ -7,6 +7,8 @@
     <div class="list">
       <button role="menuitem" (click)="copyLink(false)">Copy video URL</button>
       <button role="menuitem" (click)="copyLink(true)">Copy video URL at {{ clockTime(state().currentTime()) }}</button>
+      <button role="menuitem" (click)="copyLink(false, true)">Copy YouTube URL</button>
+      <button role="menuitem" (click)="copyLink(true, true)">Copy YouTube URL at {{ clockTime(state().currentTime()) }}</button>
       <button role="menuitemcheckbox" [attr.aria-checked]="state().loop()" (click)="toggleLoop()">
         <span class="check">{{ state().loop() ? '✓' : '' }}</span>Loop
       </button>
@@ -104,6 +106,8 @@
         <button role="menuitemcheckbox" [attr.aria-checked]="state().loop()" [class.on]="state().loop()" (click)="toggleLoop()">Loop</button>
         <button role="menuitem" (click)="copyLink(false)">Copy video URL</button>
         <button role="menuitem" (click)="copyLink(true)">Copy video URL at {{ clockTime(state().currentTime()) }}</button>
+        <button role="menuitem" (click)="copyLink(false, true)">Copy YouTube URL</button>
+        <button role="menuitem" (click)="copyLink(true, true)">Copy YouTube URL at {{ clockTime(state().currentTime()) }}</button>
       </div>
     </div>
   } @else if (menu() === 'captions') {

@@ -15,7 +15,7 @@ import {
 import { Icon } from '../../shared/icon';
 import { formatDuration } from '../../shared/format';
 import { jumpSeconds, tapZone, TapZone } from './jumps';
-import { watchLink } from './share-link';
+import { watchLink, youtubeLink } from './share-link';
 import { frameAt, StoryboardFrame } from './storyboard';
 import { speeds, VideoState } from './video-state';
 
@@ -47,13 +47,14 @@ interface JumpShown {
 const hideAfterMs = 2500;
 // A tap on hidden controls only brings them back, so they stay a while to be used.
 const tapRevealMs = 5000;
-const doubleTapMs = 300;
+// Measured on a phone: double taps took 175 ms typically, 203 ms at the slowest.
+const doubleTapMs = 220;
 // Taps this close after a jump, on the same side, jump again and further.
 const jumpSeriesMs = 800;
 const noticeMs = 1500;
 // Roughly the context menu's size, so it opens inside the player even near its edges.
-const contextMenuWidth = 230;
-const contextMenuHeight = 130;
+const contextMenuWidth = 260;
+const contextMenuHeight = 200;
 const holdMs = 500;
 const holdSpeed = 2;
 // A finger moving further than this is scrolling or swiping, not tapping or holding.
@@ -104,6 +105,8 @@ export class PlayerControls {
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private hideTimer?: ReturnType<typeof setTimeout>;
   private tapTimer?: ReturnType<typeof setTimeout>;
+  // A click played or paused right away; a second click within doubleTapMs undoes that.
+  private firstTapToggledPlay = false;
   private jumpSeries: { direction: Direction; count: number; at: number } | null = null;
   private jumpShownTimer?: ReturnType<typeof setTimeout>;
   private noticeTimer?: ReturnType<typeof setTimeout>;
@@ -178,8 +181,9 @@ export class PlayerControls {
   /**
    * A tap or click plays or pauses; on a touch screen with the controls hidden, it only shows them.
    * A double tap jumps (left and right third) or goes full screen (middle third); taps right after a
-   * jump keep jumping. A single tap waits to see whether a second one follows, so a double tap never
-   * pauses the video on the way. Swipes and holds are not taps.
+   * jump keep jumping. A mouse click acts at once and a double click undoes it; a touch tap waits to
+   * see whether a second one follows, so a double tap never pauses the video on the way. Swipes and
+   * holds are not taps.
    */
   protected onSurfaceTap(event: PointerEvent): void {
     const press = this.press;
@@ -199,17 +203,30 @@ export class PlayerControls {
     if (this.tapTimer) {
       clearTimeout(this.tapTimer);
       this.tapTimer = undefined;
+      if (this.firstTapToggledPlay) {
+        this.state().togglePlay();
+      }
       this.onDoubleTap(zone);
       return;
     }
     const onlyReveal = event.pointerType === 'touch' && !press.controlsWereShown;
-    this.tapTimer = setTimeout(() => {
-      this.tapTimer = undefined;
+    const actNow = event.pointerType === 'mouse';
+    const act = () => {
       if (onlyReveal) {
         this.reveal(tapRevealMs);
       } else {
         this.state().togglePlay();
         this.reveal();
+      }
+    };
+    this.firstTapToggledPlay = actNow;
+    if (actNow) {
+      act();
+    }
+    this.tapTimer = setTimeout(() => {
+      this.tapTimer = undefined;
+      if (!actNow) {
+        act();
       }
     }, doubleTapMs);
   }
@@ -337,10 +354,11 @@ export class PlayerControls {
     this.closeMenus();
   }
 
-  protected copyLink(atCurrentTime: boolean): void {
+  protected copyLink(atCurrentTime: boolean, onYouTube = false): void {
     const seconds = atCurrentTime ? this.state().element.currentTime : 0;
+    const link = onYouTube ? youtubeLink(this.videoId(), seconds) : watchLink(location.origin, this.videoId(), seconds);
     navigator.clipboard
-      .writeText(watchLink(location.origin, this.videoId(), seconds))
+      .writeText(link)
       .then(
         () => this.showNotice('Link copied'),
         () => this.showNotice('Couldn’t copy the link'),
